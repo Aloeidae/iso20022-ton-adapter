@@ -1,0 +1,13 @@
+{
+  "name": "iso20022-ton-adapter",
+  "version": "1.0.0",
+  "description": "Convert ISO 20022 pain.001 XML payouts to TON Highload Wallet batches and export TON history as camt.053 XML statements",
+  "type": "module",
+  "scripts": {
+    "cli": "node src/cli.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

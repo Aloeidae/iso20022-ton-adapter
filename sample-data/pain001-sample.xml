@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:pain.001.001.03">
+  <CstmrCdtTrfInitn>
+    <GrpHdr>
+      <MsgId>MSG-20261210-001</MsgId>
+      <CreDtTm>2026-12-10T09:00:00Z</CreDtTm>
+      <NbOfTxs>2</NbOfTxs>
+      <CtrlSum>375.50</CtrlSum>
+      <InitgPty><Nm>Acme Treasury</Nm></InitgPty>
+    </GrpHdr>
+    <PmtInf>
+      <PmtInfId>PMT-001</PmtInfId>
+      <ReqdExctnDt>2026-12-10</ReqdExctnDt>
+      <Dbtr><Nm>Acme Treasury</Nm></Dbtr>
+      <CdtTrfTxInf>
+        <PmtId><EndToEndId>INV-1001</EndToEndId></PmtId>
+        <Amt><InstdAmt Ccy="USD">250.00</InstdAmt></Amt>
+        <Cdtr><Nm>Northwind Cloud</Nm></Cdtr>
+        <CdtrAcct><Id><Othr><Id>EQD__________________________________________0vo</Id></Othr></Id></CdtrAcct>
+        <RmtInf><Ustrd>Invoice 1001 settlement</Ustrd></RmtInf>
+      </CdtTrfTxInf>
+      <CdtTrfTxInf>
+        <PmtId><EndToEndId>INV-1002</EndToEndId></PmtId>
+        <Amt><InstdAmt Ccy="USD">125.50</InstdAmt></Amt>
+        <Cdtr><Nm>Studio K</Nm></Cdtr>
+        <CdtrAcct><Id><Othr><Id>studiok.ton</Id></Othr></Id></CdtrAcct>
+        <RmtInf><Ustrd>Design retainer</Ustrd></RmtInf>
+      </CdtTrfTxInf>
+    </PmtInf>
+  </CstmrCdtTrfInitn>
+</Document>
