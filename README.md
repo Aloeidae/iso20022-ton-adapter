@@ -25,8 +25,10 @@ node src/cli.js pain-to-ton sample-data/pain001-sample.xml --rate-cents 500
 
 | Command | Arguments / Flags | Description |
 | --- | --- | --- |
-| `pain-to-ton` | `<pain001.xml> [--out <batch.json>] [--rate-cents <500>] [--rates <rates.json>] [--map <addresses.json>] [--aggregate]` | Parse `pain.001.001.03` / `.09` XML (including namespaced tags), check `NbOfTxs`, `CtrlSum`, and duplicate `EndToEndId`s, and emit TON Highload Wallet batches |
+| `validate` | `<pain001.xml>` | Validate XML safety (no `DOCTYPE`/`ENTITY`), `NbOfTxs`, `CtrlSum`, and duplicate `EndToEndId`s |
+| `pain-to-ton` | `<pain001.xml> [--out <batch.json>] [--csv <reconcile.csv>] [--rate-cents <500>] [--rates <rates.json>] [--map <addresses.json>] [--aggregate]` | Parse `pain.001.001.03` / `.09` XML and emit TON Highload Wallet batches + optional CSV |
 | `ton-to-camt` | `<ton-txs-or-manifest.json> [--out <camt053.xml>] [--account <id>] [--opening <0.00>] [--currency <USD>]` | Export either a flat tx array or a `pain-to-ton` manifest as ISO 20022 `camt.053.001.02` XML with `<TxsSummry>` |
+| `fetch-camt` | `<ton-address> [--out <camt053.xml>] [--limit <20>] [--rate-cents <500>] [--opening <0.00>] [--currency <USD>]` | Fetch wallet history from TON Center and export directly to `camt.053.001.02` XML |
 
 ## Repo Map
 
@@ -36,7 +38,8 @@ iso20022-ton-adapter/
 │   ├── camt053.js               # ISO 20022 camt.053 XML statement generator
 │   ├── cli.js                   # pain-to-ton and ton-to-camt CLI
 │   ├── pain001.js               # ISO 20022 pain.001 XML parser + control total checks
-│   └── ton-batch.js             # TON Highload Wallet v3 Gram/nanoton batcher
+│   ├── ton-batch.js             # TON Highload Wallet v3 Gram/nanoton batcher + CSV
+│   └── ton-fetch.js             # TON Center transaction fetcher for camt.053 export
 ├── sample-data/
 │   └── pain001-sample.xml       # Sample 2-payment pain.001 XML file
 ├── test/

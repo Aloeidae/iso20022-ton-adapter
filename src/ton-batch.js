@@ -104,3 +104,33 @@ export function buildTonPayoutBatches(painDoc, options = {}) {
     batches,
   };
 }
+
+function csvCell(v) {
+  const s = String(v ?? '');
+  return /[",\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
+}
+
+export function formatPayoutCsv(manifest) {
+  const rows = [
+    ['status', 'batch_id', 'end_to_end_id', 'creditor', 'destination', 'currency', 'fiat_amount', 'amount_gram', 'note'],
+  ];
+  for (const batch of manifest.batches) {
+    for (const t of batch.transfers) {
+      rows.push([
+        'BATCHED',
+        batch.batchId,
+        t.endToEndId,
+        t.creditorName,
+        t.destination,
+        t.fiatCurrency,
+        t.fiatAmount,
+        t.amountGram,
+        t.comment,
+      ]);
+    }
+  }
+  for (const s of manifest.skipped) {
+    rows.push(['SKIPPED', '', s.endToEndId, '', '', '', '', '0.000000000', s.reason]);
+  }
+  return rows.map((r) => r.map(csvCell).join(',')).join('\n') + '\n';
+}

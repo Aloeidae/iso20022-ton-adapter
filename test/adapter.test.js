@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { resolve } from 'node:path';
 import test from 'node:test';
 import { generateCamt053 } from '../src/camt053.js';
 import { parsePain001 } from '../src/pain001.js';
-import { buildTonPayoutBatches, formatNanoton } from '../src/ton-batch.js';
+import { buildTonPayoutBatches, formatNanoton, formatPayoutCsv } from '../src/ton-batch.js';
+import { fetchTonTransactions } from '../src/ton-fetch.js';
 
 const SAMPLE_XML = readFileSync(
   resolve(import.meta.dirname, '../sample-data/pain001-sample.xml'),
@@ -109,4 +111,56 @@ test('round-trips pain-to-ton manifest directly into camt.053 XML with TxsSummry
   assert.match(xml, /<Amt Ccy="USD">624\.50<\/Amt>/);
   assert.match(xml, /<TtlDbtNtries><NbOfNtries>2<\/NbOfNtries><Sum>375\.50<\/Sum><\/TtlDbtNtries>/);
   assert.match(xml, /<EndToEndId>INV-1001<\/EndToEndId>/);
+});
+
+test('rejects XML DOCTYPE/ENTITY declarations and mismatched PmtInf totals', () => {
+  const xxe = `<!DOCTYPE foo [<!ENTITY xxe "bad">]>${SAMPLE_XML}`;
+  assert.throws(() => parsePain001(xxe), /DOCTYPE\/ENTITY/);
+
+  const badPmtSum = SAMPLE_XML.replace(
+    '<PmtInfId>PMT-001</PmtInfId>',
+    '<PmtInfId>PMT-001</PmtInfId><NbOfTxs>2</NbOfTxs><CtrlSum>1.00</CtrlSum>'
+  );
+  assert.throws(() => parsePain001(badPmtSum), /PmtInf PMT-001 CtrlSum mismatch/);
+});
+
+test('formats payout manifest to CSV and fetches TON Center history for camt.053', async () => {
+  const doc = parsePain001(SAMPLE_XML);
+  const manifest = buildTonPayoutBatches(doc, { gramRateCents: 500 });
+  const csv = formatPayoutCsv(manifest);
+  assert.match(csv, /BATCHED,MSG-20261210-001-B1,INV-1001/);
+  assert.match(csv, /studiok\.ton/);
+
+  const mockApi = createServer((req, res) => {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(
+      JSON.stringify({
+        ok: true,
+        result: [
+          {
+            utime: 1796890000,
+            transaction_id: { hash: 'txhash_live_001' },
+            in_msg: { value: '10000000000', destination: 'EQ_TREASURY', message: 'INCOMING-1' },
+            out_msgs: [{ value: '2000000000', destination: 'EQ_VENDOR', message: 'ISO20022:INV-9' }],
+          },
+        ],
+      })
+    );
+  });
+  await new Promise((r) => mockApi.listen(0, '127.0.0.1', r));
+  const apiBase = `http://127.0.0.1:${mockApi.address().port}`;
+
+  try {
+    const txs = await fetchTonTransactions('EQ_TREASURY', { apiBase, gramRateCents: 500 });
+    assert.equal(txs.length, 2);
+    assert.equal(txs[0].direction, 'CRDT');
+    assert.equal(txs[0].fiatAmount, '50.00');
+    assert.equal(txs[1].direction, 'DBIT');
+    assert.equal(txs[1].fiatAmount, '10.00');
+
+    const camt = generateCamt053(txs, { openingBalance: '100.00' });
+    assert.match(camt, /<Amt Ccy="USD">140\.00<\/Amt>/);
+  } finally {
+    await new Promise((r) => mockApi.close(r));
+  }
 });

@@ -71,6 +71,9 @@ function resolveTonDestination(txXml, addressMap = {}) {
 }
 
 export function parsePain001(xml, options = {}) {
+  if (/<!(?:DOCTYPE|ENTITY)\b/i.test(String(xml || ''))) {
+    throw new Error('XML DOCTYPE/ENTITY declarations are rejected for security');
+  }
   const addressMap = options.addressMap || {};
   const grpHdr = extractTag(xml, 'GrpHdr');
   if (!grpHdr) {
@@ -90,11 +93,15 @@ export function parsePain001(xml, options = {}) {
 
   for (const pmtBlock of pmtInfBlocks) {
     const pmtInfId = extractTag(pmtBlock, 'PmtInfId');
+    const pmtExpectedCount = Number(extractTag(pmtBlock, 'NbOfTxs') || 0);
+    const pmtCtrlSumRaw = extractTag(pmtBlock, 'CtrlSum');
+    const pmtExpectedSum = pmtCtrlSumRaw ? parseDecimalToCents(pmtCtrlSumRaw) : null;
     // pain.001.001.09 wraps ReqdExctnDt in <Dt>; pain.001.001.03 uses direct text.
     const rawExecDate = extractTag(pmtBlock, 'ReqdExctnDt');
     const execDate = extractTag(rawExecDate, 'Dt') || rawExecDate;
     const debtorName = extractTag(extractTag(pmtBlock, 'Dbtr'), 'Nm');
     const txBlocks = extractAllBlocks(pmtBlock, 'CdtTrfTxInf');
+    let pmtBlockSum = 0n;
 
     for (const txXml of txBlocks) {
       const endToEndId = extractTag(extractTag(txXml, 'PmtId'), 'EndToEndId');
@@ -121,6 +128,7 @@ export function parsePain001(xml, options = {}) {
       const remittance = extractTag(extractTag(txXml, 'RmtInf'), 'Ustrd');
       const { accountRef, destination } = resolveTonDestination(txXml, addressMap);
 
+      pmtBlockSum += amountCents;
       payments.push({
         pmtInfId,
         execDate,
@@ -134,6 +142,15 @@ export function parsePain001(xml, options = {}) {
         tonDestination: destination,
         remittance,
       });
+    }
+
+    if (pmtExpectedCount > 0 && txBlocks.length !== pmtExpectedCount) {
+      throw new Error(`PmtInf ${pmtInfId} NbOfTxs mismatch: header=${pmtExpectedCount}, parsed=${txBlocks.length}`);
+    }
+    if (pmtExpectedSum !== null && pmtBlockSum !== pmtExpectedSum) {
+      throw new Error(
+        `PmtInf ${pmtInfId} CtrlSum mismatch: header=${formatCents(pmtExpectedSum)}, parsed=${formatCents(pmtBlockSum)}`
+      );
     }
   }
 
